@@ -1,0 +1,1053 @@
+
+
+<!DOCTYPE html>
+
+<html lang="ru">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>TeleDoctor24 v0.6 DEMO</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{
+
+margin:0;
+
+background:#eaf2f4;
+
+color:#193847;
+
+font-family:Arial,sans-serif;
+
+line-height:1.5;
+
+}
+
+main{max-width:850px;margin:auto;padding:16px}
+
+header{
+
+background:linear-gradient(120deg,#103746,#087b80);
+
+color:white;
+
+padding:26px;
+
+border-radius:22px;
+
+}
+
+h1{font-size:30px;margin:16px 0}
+
+h2{font-size:26px}
+
+h3{margin:8px 0}
+
+small{opacity:.85}
+
+.notice{
+
+background:#fff0cd;
+
+padding:18px;
+
+border-radius:16px;
+
+margin:16px 0;
+
+}
+
+.panel{
+
+background:white;
+
+padding:22px;
+
+border-radius:22px;
+
+margin:16px 0;
+
+}
+
+.item{
+
+border:1px solid #cbdce2;
+
+border-radius:16px;
+
+padding:18px;
+
+margin:14px 0;
+
+}
+
+button,input,select{
+
+width:100%;
+
+font:inherit;
+
+min-width:0;
+
+max-width:100%;
+
+padding:15px;
+
+border:1px solid #c4d7df;
+
+border-radius:12px;
+
+margin:7px 0;
+
+}
+
+input,select{background:white;color:#193847}
+
+button{
+
+background:#086c78;
+
+color:white;
+
+cursor:pointer;
+
+}
+
+button.secondary{
+
+background:white;
+
+color:#193847;
+
+text-align:left;
+
+}
+
+header button{
+
+background:#ffffff18;
+
+border-color:#ffffff88;
+
+}
+
+button:disabled{opacity:.45;cursor:default}
+
+label{display:block;margin-top:12px}
+
+.status{
+
+display:inline-block;
+
+padding:5px 13px;
+
+border-radius:20px;
+
+font-size:14px;
+
+}
+
+.wait{background:#fff0cd;color:#805600}
+
+.done{background:#def0e6;color:#286449}
+
+.cancel{background:#fbe4e4;color:#963737}
+
+.live{background:#dcecfb;color:#245e94}
+
+.muted{color:#607b87;font-size:14px}
+
+.stats{
+
+display:grid;
+
+grid-template-columns:1fr 1fr;
+
+gap:10px;
+
+}
+
+.stat{
+
+background:#eaf3f3;
+
+border-radius:14px;
+
+padding:16px;
+
+}
+
+.stat strong{display:block;font-size:30px}
+
+footer{
+
+font-size:13px;
+
+color:#58727f;
+
+padding:10px 0 24px;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<main>
+
+<header>
+
+<small>ООО «ЦДБ в Севастополе» · v0.6 DEMO</small>
+
+<h1>✚ Медицина без границ</h1>
+
+<p>Ваш врач рядом, где бы вы ни находились</p>
+
+<button onclick="booking()">Записаться к врачу · демо</button>
+
+<button onclick="doctors()">Выбрать специалиста</button>
+
+</header>
+
+<div class="notice">
+
+<strong>Демонстрационная платформа.</strong>
+
+Не вводите персональные или медицинские данные.
+
+Все пациенты, специалисты и записи вымышленные.
+
+</div>
+
+<section id="app" class="panel"></section>
+
+<footer>
+
+ООО «ЦДБ в Севастополе»<br>
+
+Медицина без границ · v0.6 DEMO
+
+<p>Тестовый интерфейс, не медицинская услуга.
+
+При экстренной ситуации в России звоните 112 или 103.
+
+Данные сохраняются только в этом браузере.
+
+Реальные интеграции не подключены.</p>
+
+</footer>
+
+</main>
+
+<script>
+
+const KEY='teledoctor24_v06';
+
+const specialists=[
+
+['Терапевт','🩺','Общая практика'],
+
+['Кардиолог','❤️','Сердечно-сосудистое направление'],
+
+['Невролог','🧠','Неврологическое направление'],
+
+['Педиатр','👶','Детское направление'],
+
+['Эндокринолог','🔬','Эндокринологическое направление']
+
+];
+
+const times=['09:00','10:00','11:00','12:00','14:00','15:00','16:00','17:00'];
+
+let records=[];
+
+let messages=[];
+
+let role='Гость';
+
+try{
+
+const data=JSON.parse(localStorage.getItem(KEY)||'{}');
+
+records=Array.isArray(data.records)?data.records:[];
+
+messages=Array.isArray(data.messages)?data.messages:[];
+
+}catch(e){}
+
+function save(){
+
+try{
+
+localStorage.setItem(KEY,JSON.stringify({records,messages}));
+
+return true;
+
+}catch(e){
+
+alert('Хранилище недоступно. Данные могут исчезнуть после обновления.');
+
+return false;
+
+}
+
+}
+
+function esc(s){
+
+return String(s).replace(/[&<>"']/g,c=>({
+
+'&':'&amp;','<':'&lt;','>':'&gt;',
+
+'"':'&quot;',"'":'&#39;'
+
+}[c]));
+
+}
+
+function show(html){
+
+document.getElementById('app').innerHTML=html;
+
+document.getElementById('app').scrollIntoView({block:'start'});
+
+}
+
+function btn(text,action,secondary=true){
+
+return `<button class="${secondary?'secondary':''}" onclick="${action}">${text}</button>`;
+
+}
+
+function back(){
+
+return btn('← Главное меню','home()');
+
+}
+
+function home(){
+
+show(`
+
+<h2>Сервисы платформы</h2>
+
+<p class="muted">Режим: ${role} · DEMO</p>
+
+${btn('🔐 Демонстрационный вход','login()')}
+
+${btn('👨‍⚕️ Наши врачи','doctors()')}
+
+${btn('📅 Запись к врачу','booking()')}
+
+${btn('🗓 Расписание специалистов','schedule()')}
+
+${btn('👤 Кабинет пациента','patient()')}
+
+${btn('📋 Медицинская карта','medical()')}
+
+${btn('💬 Демо-чат','chat()')}
+
+${btn('🎥 Виртуальная консультация','rooms()')}
+
+${btn('📄 Заключения','conclusions()')}
+
+${btn('🏥 Регистратура','reception()')}
+
+${btn('🩺 Кабинет врача','doctorPanel()')}
+
+${btn('⚙️ Панель администратора','admin()')}
+
+`);
+
+}
+
+function login(){
+
+show(`
+
+<h2>Демонстрационный вход</h2>
+
+<p>Выберите тестовую роль. Пароль не требуется.</p>
+
+${btn('Войти как пациент','enter(0)',false)}
+
+${btn('Войти как врач','enter(1)',false)}
+
+${btn('Войти как администратор','enter(2)',false)}
+
+${btn('Выйти из демо-режима','logout()')}
+
+<p class="muted">Это имитация входа, а не защищённая авторизация. Все разделы доступны для тестирования.</p>
+
+${back()}
+
+`);
+
+}
+
+function enter(i){
+
+role=['Пациент','Врач','Администратор'][i];
+
+if(i===0)patient();
+
+if(i===1)doctorPanel();
+
+if(i===2)admin();
+
+}
+
+function logout(){
+
+role='Гость';
+
+home();
+
+}
+
+function doctors(){
+
+show('<h2>Наши специалисты</h2>'+
+
+specialists.map((d,i)=>`
+
+<div class="item">
+
+<div style="font-size:38px">${d[1]}</div>
+
+<h3>${d[0]}</h3>
+
+<p>${d[2]}</p>
+
+<p class="muted">Демонстрационный специалист №${i+1}</p>
+
+${btn('Выбрать время',`booking(${i})`,false)}
+
+</div>`).join('')+back());
+
+}
+
+function tomorrow(){
+
+const d=new Date();
+
+d.setDate(d.getDate()+1);
+
+return localDate(d);
+
+}
+
+function localDate(d){
+
+return d.getFullYear()+'-'+
+
+String(d.getMonth()+1).padStart(2,'0')+'-'+
+
+String(d.getDate()).padStart(2,'0');
+
+}
+
+function occupied(doc,date,time){
+
+return records.some(r=>
+
+r.doc===doc&&r.date===date&&r.time===time&&
+
+r.status!=='Отменено');
+
+}
+
+function booking(i=0){
+
+show(`
+
+<h2>Запись к врачу</h2>
+
+<label>Специалист</label>
+
+<select id="doc" onchange="updateTimes()">
+
+${specialists.map((d,n)=>`<option value="${n}" ${n===i?'selected':''}>${d[0]}</option>`).join('')}
+
+</select>
+
+<label>Дата</label>
+
+<input id="date" type="date" min="${localDate(new Date())}" value="${tomorrow()}" onchange="updateTimes()">
+
+<label>Время</label>
+
+<select id="time"></select>
+
+<button id="bookButton" onclick="createRecord()">Создать тестовую запись</button>
+
+<p id="result" aria-live="polite"></p>
+
+${btn('Кабинет пациента','patient()')}
+
+${back()}
+
+`);
+
+updateTimes();
+
+}
+
+function updateTimes(){
+
+const doc=specialists[Number(document.getElementById('doc').value)][0];
+
+const date=document.getElementById('date').value;
+
+const select=document.getElementById('time');
+
+const old=select.value;
+
+select.innerHTML=times.map(t=>{
+
+const past=new Date(date+'T'+t)<=new Date();
+
+const busy=occupied(doc,date,t);
+
+return `<option value="${t}" ${busy||past?'disabled':''}>${t}${busy?' · занято':past?' · недоступно':''}</option>`;
+
+}).join('');
+
+const free=[...select.options].filter(o=>!o.disabled);
+
+if(free.some(o=>o.value===old))select.value=old;
+
+else if(free.length)select.value=free[0].value;
+
+else select.selectedIndex=-1;
+
+document.getElementById('bookButton').disabled=!date||!free.length;
+
+}
+
+function createRecord(){
+
+const doc=specialists[Number(document.getElementById('doc').value)][0];
+
+const date=document.getElementById('date').value;
+
+const time=document.getElementById('time').value;
+
+const result=document.getElementById('result');
+
+if(!date||!times.includes(time)||new Date(date+'T'+time)<=new Date()){
+
+result.textContent='Выберите доступную дату и время.';
+
+return;
+
+}
+
+if(occupied(doc,date,time)){
+
+result.textContent='Это время уже занято.';
+
+return;
+
+}
+
+const id=records.reduce((m,r)=>Math.max(m,r.id),0)+1;
+
+records.push({id,doc,date,time,status:'Ожидает консультации'});
+
+const saved=save();
+
+updateTimes();
+
+result.textContent=saved?
+
+'Тестовая запись создана. Реальная запись не оформлена.':
+
+'Запись создана временно, без сохранения.';
+
+}
+
+function schedule(){
+
+show(`
+
+<h2>Расписание специалистов</h2>
+
+<label>Дата</label>
+
+<input type="date" id="scheduleDate" value="${tomorrow()}" onchange="renderSchedule()">
+
+<div id="scheduleList"></div>
+
+${back()}
+
+`);
+
+renderSchedule();
+
+}
+
+function renderSchedule(){
+
+const date=document.getElementById('scheduleDate').value;
+
+document.getElementById('scheduleList').innerHTML=
+
+specialists.map((d,i)=>`
+
+<div class="item">
+
+<h3>${d[1]} ${d[0]}</h3>
+
+${times.map(t=>{
+
+const busy=occupied(d[0],date,t);
+
+const past=new Date(date+'T'+t)<=new Date();
+
+return `<p>${t} — ${busy?'🔴 Занято':past?'⚪ Недоступно':'🟢 Свободно'}</p>`;
+
+}).join('')}
+
+${btn('Записаться',`bookingFromSchedule(${i})`,false)}
+
+</div>`).join('');
+
+}
+
+function bookingFromSchedule(i){
+
+const date=document.getElementById('scheduleDate').value;
+
+booking(i);
+
+document.getElementById('date').value=date;
+
+updateTimes();
+
+}
+
+function status(r){
+
+const cls={
+
+'Ожидает консультации':'wait',
+
+'Завершено':'done',
+
+'Отменено':'cancel',
+
+'Консультация начата':'live'
+
+}[r.status]||'wait';
+
+return `<span class="status ${cls}">${esc(r.status)}</span>`;
+
+}
+
+function card(r,actions=''){
+
+return `<div class="item">
+
+<h3>${esc(r.doc)}</h3>
+
+<p>${esc(r.date)} · ${esc(r.time)}</p>
+
+${status(r)}
+
+<div>${actions}</div>
+
+</div>`;
+
+}
+
+function patient(){
+
+show(`
+
+<h2>Кабинет пациента</h2>
+
+<p>Демо-пациент №1 · DEMO-001</p>
+
+${records.length?records.map(r=>card(r,
+
+r.status==='Ожидает консультации'?
+
+btn('Отменить демо-запись',`cancelRecord(${r.id})`):
+
+r.status==='Консультация начата'?
+
+btn('Войти в консультацию',`room(${r.id})`):
+
+r.status==='Завершено'?
+
+btn('Заключение',`conclusions(${r.id})`):''
+
+)).join(''):'<p>Записей пока нет.</p>'}
+
+${btn('Записаться к врачу','booking()',false)}
+
+${btn('Медицинская карта','medical()')}
+
+${back()}
+
+`);
+
+}
+
+function cancelRecord(id){
+
+const r=records.find(x=>x.id===id);
+
+if(r&&r.status==='Ожидает консультации'&&confirm('Отменить тестовую запись?')){
+
+r.status='Отменено';
+
+save();
+
+patient();
+
+}
+
+}
+
+function doctorPanel(){
+
+show(`
+
+<h2>Кабинет врача</h2>
+
+<p class="muted">Демонстрационный режим</p>
+
+${records.length?records.map(r=>card(r,
+
+r.status==='Ожидает консультации'?
+
+btn('Начать консультацию',`start(${r.id})`,false):
+
+r.status==='Консультация начата'?
+
+btn('Открыть кабинет',`room(${r.id})`,false):
+
+r.status==='Завершено'?
+
+btn('Заключение',`conclusions(${r.id})`):''
+
+)).join(''):'<p>Записей пока нет.</p>'}
+
+${back()}
+
+`);
+
+}
+
+function start(id){
+
+const r=records.find(x=>x.id===id);
+
+if(r&&r.status==='Ожидает консультации'){
+
+r.status='Консультация начата';
+
+save();
+
+room(id);
+
+}
+
+}
+
+function rooms(){
+
+const active=records.filter(r=>r.status==='Консультация начата');
+
+show(`
+
+<h2>Виртуальные консультации</h2>
+
+${active.length?active.map(r=>card(r,
+
+btn('Войти',`room(${r.id})`,false))).join(''):
+
+'<p>Нет начатых демо-консультаций.</p>'}
+
+${btn('Кабинет врача','doctorPanel()')}
+
+${back()}
+
+`);
+
+}
+
+function room(id){
+
+const r=records.find(x=>x.id===id);
+
+if(!r||r.status!=='Консультация начата'){
+
+rooms();
+
+return;
+
+}
+
+show(`
+
+<h2>Виртуальный кабинет</h2>
+
+${card(r)}
+
+<div style="background:#163d4b;color:white;border-radius:16px;padding:35px 15px;text-align:center">
+
+<div style="font-size:48px">👨‍⚕️</div>
+
+<p>Демонстрационная видеокомната</p>
+
+<p>Камера и микрофон не подключены</p>
+
+</div>
+
+${btn('Открыть демо-чат',`chat(${id})`)}
+
+${btn('Завершить демо-консультацию',`finish(${id})`,false)}
+
+${back()}
+
+`);
+
+}
+
+function finish(id){
+
+const r=records.find(x=>x.id===id);
+
+if(r&&r.status==='Консультация начата'&&confirm('Завершить демонстрационную консультацию?')){
+
+r.status='Завершено';
+
+save();
+
+conclusions(id);
+
+}
+
+}
+
+const phrases=[
+
+'Здравствуйте! Это тестовое сообщение.',
+
+'Демонстрационное сообщение получено.',
+
+'Проверка связи выполнена.',
+
+'Спасибо за участие в тестировании.'
+
+];
+
+function chat(id=0){
+
+show(`
+
+<h2>Демонстрационный чат</h2>
+
+<p class="muted">Только готовые тестовые фразы. Реальные сообщения не отправляются.</p>
+
+${messages.filter(m=>m.room===id).map(m=>`
+
+<div class="item">
+
+<strong>${esc(m.sender)}</strong>
+
+<p>${esc(m.text)}</p>
+
+</div>`).join('')}
+
+<label>Тестовая фраза</label>
+
+<select id="phrase">
+
+${phrases.map((p,i)=>`<option value="${i}">${p}</option>`).join('')}
+
+</select>
+
+${btn('Отправить демо-сообщение',`send(${id})`,false)}
+
+${id?btn('Вернуться в консультацию',`room(${id})`):''}
+
+${back()}
+
+`);
+
+}
+
+function send(id){
+
+const text=phrases[Number(document.getElementById('phrase').value)];
+
+if(!text)return;
+
+messages.push({room:id,sender:role==='Врач'?'Демо-врач':'Демо-пациент',text});
+
+messages.push({room:id,sender:'Автоматический демо-ответ',text:'Тестовое сообщение получено.'});
+
+save();
+
+chat(id);
+
+}
+
+function conclusions(id=0){
+
+const done=records.filter(r=>r.status==='Завершено'&&(!id||r.id===id));
+
+show(`
+
+<h2>Заключения</h2>
+
+${done.length?done.map(r=>`
+
+<div class="item">
+
+<h3>ОБРАЗЕЦ · DEMO-${r.id}</h3>
+
+<p>${esc(r.doc)}<br>${esc(r.date)}</p>
+
+<p>Демонстрационная консультация завершена.</p>
+
+<strong>Не медицинский документ.</strong>
+
+</div>`).join(''):'<p>Заключений пока нет.</p>'}
+
+${btn('Кабинет пациента','patient()')}
+
+${back()}
+
+`);
+
+}
+
+function medical(){
+
+show(`
+
+<h2>Медицинская карта</h2>
+
+<div class="item">
+
+<h3>ДЕМО-ПАЦИЕНТ №1</h3>
+
+<p>Вымышленная медицинская карта</p>
+
+<p>Идентификатор: DEMO-001</p>
+
+<p>Реальные медицинские сведения отсутствуют.</p>
+
+</div>
+
+<div class="stats">
+
+<div class="stat"><strong>${records.length}</strong>Всего записей</div>
+
+<div class="stat"><strong>${records.filter(r=>r.status==='Завершено').length}</strong>Консультаций</div>
+
+</div>
+
+${btn('История записей','patient()')}
+
+${btn('Заключения','conclusions()')}
+
+${back()}
+
+`);
+
+}
+
+function reception(){
+
+show(`
+
+<h2>Регистратура</h2>
+
+<p>Телефон, адрес и график ожидают подтверждения.</p>
+
+${btn('Тестовая запись','booking()')}
+
+${btn('Расписание','schedule()')}
+
+${back()}
+
+`);
+
+}
+
+function admin(){
+
+show(`
+
+<h2>Панель администратора</h2>
+
+<p class="muted">Демонстрационная аналитика</p>
+
+<div class="stats">
+
+<div class="stat"><strong>${records.length}</strong>Всего записей</div>
+
+<div class="stat"><strong>${records.filter(r=>r.status==='Ожидает консультации').length}</strong>Ожидают</div>
+
+<div class="stat"><strong>${records.filter(r=>r.status==='Консультация начата').length}</strong>Начаты</div>
+
+<div class="stat"><strong>${records.filter(r=>r.status==='Завершено').length}</strong>Завершены</div>
+
+<div class="stat"><strong>${records.filter(r=>r.status==='Отменено').length}</strong>Отменены</div>
+
+<div class="stat"><strong>${messages.length}</strong>Сообщений</div>
+
+</div>
+
+${btn('Все записи','doctorPanel()')}
+
+${btn('Расписание','schedule()')}
+
+${btn('Очистить данные v0.6','resetDemo()')}
+
+${back()}
+
+`);
+
+}
+
+function resetDemo(){
+
+if(confirm('Удалить все тестовые записи и сообщения версии v0.6?')){
+
+records=[];
+
+messages=[];
+
+save();
+
+admin();
+
+}
+
+}
+
+home();
+
+window.scrollTo(0,0);
+
+</script>
+
+</body>
+
+</html>
