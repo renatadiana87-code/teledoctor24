@@ -1,0 +1,773 @@
+
+
+<!DOCTYPE html>
+
+<html lang="ru">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Медицина без границ — v0.5</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{
+
+margin:0;background:#edf4f6;
+
+font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+
+color:#193747;line-height:1.5
+
+}
+
+.container{max-width:1100px;margin:auto;padding:16px}
+
+header{
+
+background:linear-gradient(135deg,#15394c,#087e83);
+
+color:white;padding:30px;border-radius:24px
+
+}
+
+h1{font-size:clamp(26px,5vw,42px);line-height:1.2}
+
+h2{font-size:26px;margin-top:0}
+
+h3{margin:0 0 8px}
+
+small{opacity:.85}
+
+.warning{
+
+background:#fff2d2;padding:18px;
+
+border-radius:16px;margin:16px 0
+
+}
+
+.panel{
+
+background:white;padding:22px;
+
+border-radius:22px;margin:16px 0;
+
+box-shadow:0 4px 20px #17374708
+
+}
+
+.grid{
+
+display:grid;
+
+grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+
+gap:14px
+
+}
+
+.tile,.record{
+
+border:1px solid #cfdee5;
+
+border-radius:16px;padding:18px;
+
+margin-bottom:12px;background:white
+
+}
+
+.tile{cursor:pointer;margin:0}
+
+.tile:hover{background:#e8f5f5}
+
+button,input,select{
+
+font:inherit;width:100%;max-width:100%;
+
+min-width:0;padding:13px;
+
+border:1px solid #c5d7df;
+
+border-radius:12px;margin:7px 0;
+
+color:#193747;background:white
+
+}
+
+button{cursor:pointer;text-align:left}
+
+.primary{
+
+background:#086d78;color:white;
+
+text-align:center;border-color:#086d78
+
+}
+
+header button{
+
+background:#ffffff20;color:white;
+
+border-color:#ffffff80;text-align:center
+
+}
+
+label{display:block;margin-top:12px}
+
+input[type=date]{display:block;min-width:0;width:100%}
+
+.muted{color:#587381;font-size:14px}
+
+.status{
+
+display:inline-block;background:#e3f2ed;
+
+color:#21684e;border-radius:20px;
+
+padding:4px 12px;margin:8px 0
+
+}
+
+.avatar{font-size:42px}
+
+.stats{
+
+display:grid;grid-template-columns:repeat(2,1fr);
+
+gap:12px
+
+}
+
+.stat{background:#eaf5f5;padding:16px;border-radius:14px}
+
+.stat strong{display:block;font-size:30px}
+
+footer{font-size:13px;color:#587381;padding:12px 0 24px}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+
+<small>ООО «ЦДБ в Севастополе» · v0.5 · DEMO</small>
+
+<h1>✚ Медицина без границ</h1>
+
+<p>Ваш врач рядом, где бы вы ни находились</p>
+
+<button onclick="booking()">Записаться к врачу · демо</button>
+
+<button onclick="doctors()">Выбрать специалиста</button>
+
+</header>
+
+<div class="warning">
+
+<b>Демонстрационная платформа.</b>
+
+Не вводите персональные или медицинские данные.
+
+Все пациенты, специалисты и записи вымышленные.
+
+</div>
+
+<main id="app"></main>
+
+<footer>
+
+ООО «ЦДБ в Севастополе»<br>
+
+Медицина без границ · v0.5 DEMO<br><br>
+
+Тестовый интерфейс, не медицинская услуга.
+
+При экстренной ситуации в России звоните 112 или 103.
+
+Данные сохраняются только в этом браузере.
+
+Реальные интеграции не подключены.
+
+</footer>
+
+</div>
+
+<script>
+
+const app=document.getElementById('app');
+
+const KEY='teledoctor24_v05_records';
+
+let records=[];
+
+try{
+
+records=JSON.parse(localStorage.getItem(KEY)||'[]');
+
+if(!Array.isArray(records))records=[];
+
+}catch(e){records=[]}
+
+let chatMessages=0;
+
+const specialists=[
+
+['Терапевт','Общая практика','🩺'],
+
+['Кардиолог','Сердечно-сосудистое направление','❤️'],
+
+['Невролог','Неврологическое направление','🧠'],
+
+['Эндокринолог','Эндокринологическое направление','⚕️'],
+
+['Педиатр','Детское направление','👶'],
+
+['Дерматолог','Дерматологическое направление','🩹']
+
+];
+
+function save(){
+
+try{
+
+localStorage.setItem(KEY,JSON.stringify(records));
+
+return true;
+
+}catch(e){
+
+alert('Хранилище недоступно. Изменения останутся только до перезагрузки.');
+
+return false;
+
+}
+
+}
+
+function esc(s){
+
+return String(s).replace(/[&<>"']/g,c=>({
+
+'&':'&amp;','<':'&lt;','>':'&gt;',
+
+'"':'&quot;',"'":'&#39;'
+
+}[c]));
+
+}
+
+function show(title,content,back=true){
+
+app.innerHTML='<section class="panel"><h2>'+
+
+esc(title)+'</h2>'+content+
+
+(back?'<button onclick="home()">← Главное меню</button>':'')+
+
+'</section>';
+
+app.scrollIntoView({block:'start',behavior:'smooth'});
+
+}
+
+function tile(icon,title,desc,action){
+
+return `<button class="tile" onclick="${action}">
+
+<h3>${icon} ${title}</h3>
+
+<span class="muted">${desc}</span></button>`;
+
+}
+
+function home(){
+
+show('Сервисы платформы',`<div class="grid">
+
+${tile('👨‍⚕️','Наши врачи','Каталог демо-специалистов','doctors()')}
+
+${tile('📅','Запись к врачу','Выбор даты и времени','booking()')}
+
+${tile('👤','Кабинет пациента','Записи и история','patient()')}
+
+${tile('🩺','Кабинет врача','Управление консультациями','doctor()')}
+
+${tile('📋','Медицинская карта','Демонстрационная ЭМК','medicalCard()')}
+
+${tile('🎥','Видеоприём','Имитация консультации','video()')}
+
+${tile('💬','Чат с врачом','Тестовый диалог','chat()')}
+
+${tile('📄','Заключения','Архив образцов','conclusions()')}
+
+${tile('💳','Оплата услуг','Имитация платежа','payment()')}
+
+${tile('🏥','Регистратура','Запись и расписание','registry()')}
+
+${tile('🔐','Госуслуги','Будущая интеграция ЕСИА','esia()')}
+
+${tile('🏛️','ЕГИСЗ','Будущая интеграция','egisz()')}
+
+${tile('⚙️','Администратор','Управление демо-платформой','admin()')}
+
+</div>`,false);
+
+}
+
+function doctors(){
+
+show('Наши специалисты','<div class="grid">'+
+
+specialists.map((s,i)=>`<div class="record">
+
+<div class="avatar">${s[2]}</div>
+
+<h3>${s[0]}</h3>
+
+<p>${s[1]}</p>
+
+<p class="muted">Демонстрационный специалист №${i+1}</p>
+
+<button class="primary" onclick="booking(${i})">Выбрать время</button>
+
+</div>`).join('')+'</div>');
+
+}
+
+function localDate(d){
+
+return d.getFullYear()+'-'+
+
+String(d.getMonth()+1).padStart(2,'0')+'-'+
+
+String(d.getDate()).padStart(2,'0');
+
+}
+
+function booking(index=0){
+
+let tomorrow=new Date();
+
+tomorrow.setDate(tomorrow.getDate()+1);
+
+show('Запись к врачу',`
+
+<label>Специалист</label>
+
+<select id="specialist">
+
+${specialists.map((s,i)=>
+
+`<option value="${s[0]}" ${i===index?'selected':''}>${s[0]}</option>`).join('')}
+
+</select>
+
+<label>Дата</label>
+
+<input type="date" id="date" min="${localDate(new Date())}" value="${localDate(tomorrow)}">
+
+<label>Время</label>
+
+<select id="time">
+
+${['09:00','09:30','10:00','10:30','11:00','11:30','12:00','14:00','15:00','16:00','17:00'].map(t=>`<option>${t}</option>`).join('')}
+
+</select>
+
+<button class="primary" onclick="createRecord()">Создать тестовую запись</button>
+
+<p id="result" role="status"></p>
+
+<button onclick="patient()">Кабинет пациента</button>
+
+`);
+
+}
+
+function createRecord(){
+
+let specialist=document.getElementById('specialist').value;
+
+let date=document.getElementById('date').value;
+
+let time=document.getElementById('time').value;
+
+let result=document.getElementById('result');
+
+if(!date||new Date(date+'T'+time)<=new Date()){
+
+result.textContent='Выберите будущую дату и время.';
+
+return;
+
+}
+
+if(records.some(r=>r.specialist===specialist&&
+
+r.date===date&&r.time===time&&r.status!=='Отменено')){
+
+result.textContent='Это тестовое время уже занято.';
+
+return;
+
+}
+
+let id=records.reduce((m,r)=>Math.max(m,Number(r.id)||0),0)+1;
+
+records.push({id,specialist,date,time,status:'Ожидает консультации'});
+
+let saved=save();
+
+result.textContent=saved?
+
+'Тестовая запись создана. Реальная запись не оформлена.':
+
+'Запись создана временно, без сохранения.';
+
+}
+
+function recordInfo(r){
+
+return `<h3>${esc(r.specialist)}</h3>
+
+<div>${esc(r.date)} · ${esc(r.time)}</div>
+
+<div class="status">${esc(r.status)}</div>`;
+
+}
+
+function patient(){
+
+show('Кабинет пациента',`
+
+<p>Демо-пациент · без авторизации</p>
+
+${records.length?records.map(r=>`<div class="record">
+
+${recordInfo(r)}
+
+${r.status==='Ожидает консультации'?
+
+`<button onclick="cancelRecord(${Number(r.id)})">Отменить демо-запись</button>`:''}
+
+${r.status==='Завершено'?
+
+'<button onclick="conclusions()">Заключения</button>':''}
+
+</div>`).join(''):'<p>Записей пока нет.</p>'}
+
+<button class="primary" onclick="booking()">Записаться к врачу</button>
+
+<button onclick="medicalCard()">Медицинская карта</button>
+
+`);
+
+}
+
+function cancelRecord(id){
+
+let r=records.find(x=>x.id===id);
+
+if(r&&r.status==='Ожидает консультации'&&
+
+confirm('Отменить тестовую запись?')){
+
+r.status='Отменено';
+
+save();
+
+}
+
+patient();
+
+}
+
+function doctor(){
+
+show('Кабинет врача',`
+
+<p>Демо-врач · без авторизации</p>
+
+${records.length?records.map(r=>`<div class="record">
+
+<p>Тестовый пациент №1</p>
+
+${recordInfo(r)}
+
+${r.status==='Ожидает консультации'?
+
+`<button onclick="video(${Number(r.id)})">Открыть видеоприём</button>
+
+<button class="primary" onclick="complete(${Number(r.id)})">Завершить консультацию</button>`:''}
+
+${r.status==='Завершено'?
+
+'<button onclick="conclusions()">Заключения</button>':''}
+
+</div>`).join(''):'<p>Записей пока нет.</p>'}
+
+`);
+
+}
+
+function complete(id){
+
+let r=records.find(x=>x.id===id);
+
+if(r&&r.status==='Ожидает консультации'){
+
+r.status='Завершено';
+
+save();
+
+}
+
+doctor();
+
+}
+
+function video(id=0){
+
+show('Видеоприём',`
+
+<div style="background:#173747;color:white;border-radius:18px;padding:40px 15px;text-align:center">
+
+<div style="font-size:52px">👤</div>
+
+<p>Демонстрационная видеокомната</p>
+
+<p>Камера и микрофон отключены</p>
+
+</div>
+
+<p>Имитация запущена. Реальной видеосвязи нет.</p>
+
+<button class="primary" onclick="doctor()">Завершить имитацию</button>
+
+${id?`<button onclick="complete(${Number(id)})">Завершить демо-консультацию</button>`:''}
+
+`);
+
+}
+
+function chat(){
+
+show('Чат с врачом',`
+
+<p>Сообщения не отправляются врачу.</p>
+
+${Array.from({length:chatMessages},()=>`
+
+<div class="record">Пациент: Здравствуйте!</div>
+
+<div class="record">Демо-ответ: Это автоматическое тестовое сообщение.</div>
+
+`).join('')}
+
+<button class="primary" onclick="sendGreeting()">Отправить тестовое приветствие</button>
+
+<button onclick="chatMessages=0;chat()">Очистить диалог</button>
+
+`);
+
+}
+
+function sendGreeting(){
+
+chatMessages=Math.min(chatMessages+1,20);
+
+chat();
+
+}
+
+function conclusions(){
+
+let done=records.filter(r=>r.status==='Завершено');
+
+show('Заключения',done.length?done.map(r=>`
+
+<div class="record">
+
+<h3>ОБРАЗЕЦ · DEMO-${Number(r.id)}</h3>
+
+<p>${esc(r.specialist)}<br>${esc(r.date)}</p>
+
+<p>Демонстрационная консультация завершена.</p>
+
+<b>Не медицинский документ.</b>
+
+</div>`).join(''):'<p>Заключений пока нет.</p>');
+
+}
+
+function medicalCard(){
+
+show('Электронная медицинская карта',`
+
+<div class="record">
+
+<h3>ДЕМО-ПАЦИЕНТ №1</h3>
+
+<p>Вымышленная медицинская карта</p>
+
+<p>Идентификатор: DEMO-001</p>
+
+<p>Реальные медицинские сведения отсутствуют.</p>
+
+</div>
+
+<div class="stats">
+
+<div class="stat"><strong>${records.length}</strong>Всего записей</div>
+
+<div class="stat"><strong>${records.filter(r=>r.status==='Завершено').length}</strong>Консультаций</div>
+
+</div>
+
+<button onclick="patient()">История записей</button>
+
+<button onclick="conclusions()">Заключения</button>
+
+`);
+
+}
+
+function payment(){
+
+show('Оплата услуг',`
+
+<div class="record">
+
+<h3>1000 ₽</h3>
+
+<p>Условная стоимость консультации.</p>
+
+<p>Платёжная система не подключена.</p>
+
+</div>
+
+<button class="primary" onclick="paymentDone()">Имитировать оплату</button>
+
+`);
+
+}
+
+function paymentDone(){
+
+show('Оплата услуг',`
+
+<div class="record">✓ Имитация оплаты успешна.</div>
+
+<p>Реального платежа нет. Деньги не списываются.</p>
+
+`);
+
+}
+
+function registry(){
+
+show('Регистратура',`
+
+<p>Телефон, адрес и график ожидают подтверждения.</p>
+
+<button class="primary" onclick="booking()">Тестовая запись</button>
+
+<button onclick="doctor()">Расписание консультаций</button>
+
+<button onclick="doctors()">Каталог специалистов</button>
+
+`);
+
+}
+
+function esia(){
+
+show('Госуслуги',`
+
+<p>ЕСИА не подключена. Ввод логина и пароля недоступен.</p>
+
+<p>Будущая интеграция требует отдельной реализации и согласования.</p>
+
+`);
+
+}
+
+function egisz(){
+
+show('ЕГИСЗ',`
+
+<p>Демонстрационный раздел. Обмен медицинскими данными не реализован.</p>
+
+<p>Будущая интеграция требует отдельной реализации и согласования.</p>
+
+`);
+
+}
+
+function admin(){
+
+show('Панель администратора',`
+
+<p>Демонстрационный режим · без авторизации</p>
+
+<div class="stats">
+
+<div class="stat"><strong>${records.length}</strong>Всего записей</div>
+
+<div class="stat"><strong>${records.filter(r=>r.status==='Ожидает консультации').length}</strong>Ожидают</div>
+
+<div class="stat"><strong>${records.filter(r=>r.status==='Завершено').length}</strong>Завершено</div>
+
+<div class="stat"><strong>${records.filter(r=>r.status==='Отменено').length}</strong>Отменено</div>
+
+</div>
+
+<button onclick="doctor()">Управление записями</button>
+
+<button onclick="doctors()">Специалисты</button>
+
+<button onclick="conclusions()">Архив заключений</button>
+
+<button onclick="resetDemo()">Сбросить данные v0.5</button>
+
+<p class="muted">Сброс не затрагивает версию v0.4.</p>
+
+`);
+
+}
+
+function resetDemo(){
+
+if(confirm('Удалить все тестовые записи v0.5?')){
+
+records=[];
+
+chatMessages=0;
+
+save();
+
+admin();
+
+}
+
+}
+
+home();
+
+window.scrollTo(0,0);
+
+</script>
+
+</body>
+
+</html>
