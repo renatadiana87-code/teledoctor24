@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>TeleDoctor24 v0.9</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;background:#f0f6f7;color:#203b48;font:16px system-ui,sans-serif}
+
+header{background:white;padding:22px;border-bottom:1px solid #dce8eb}
+
+.brand{font-size:27px;font-weight:bold;color:#087f8c}
+
+nav,.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+
+button{border:0;border-radius:12px;padding:13px 17px;background:#087f8c;color:white;font:inherit;cursor:pointer}
+
+button.secondary{background:#e2eff1;color:#245563}
+
+button.danger{background:#f9e3e3;color:#963838}
+
+button:disabled{opacity:.5}
+
+main{max-width:1100px;margin:auto;padding:20px}
+
+.notice{background:#fff2d6;color:#72551e;padding:15px;border-radius:14px;margin-bottom:20px}
+
+.hero{background:linear-gradient(135deg,#075866,#1395a0);color:white;padding:32px;border-radius:24px}
+
+.hero h1{font-size:36px;margin:12px 0}
+
+.card{background:white;border:1px solid #d7e4e7;border-radius:18px;padding:20px;margin:14px 0}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+
+.grid .card{margin:0}
+
+label{display:block;margin:15px 0 6px}
+
+input,select{width:100%;padding:13px;border:1px solid #b7cdd3;border-radius:10px;background:white;color:#203b48;font:inherit;margin-bottom:12px}
+
+.muted{color:#59717d}
+
+.status{display:inline-block;padding:7px 12px;border-radius:8px;background:#e1eeee}
+
+.done{background:#d9f1e4;color:#21643d}
+
+.cancelled{background:#f9e1e1;color:#963838}
+
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+
+.stat{background:white;padding:16px;border-radius:14px;text-align:center}
+
+.stat strong{display:block;font-size:28px;color:#087f8c}
+
+.avatar{width:64px;height:64px;border-radius:50%;background:#e2eff1;display:grid;place-items:center;font-size:30px}
+
+.video{background:#1c303a;color:white;min-height:240px;border-radius:16px;display:grid;place-items:center;text-align:center;padding:20px}
+
+footer{max-width:1100px;margin:auto;padding:24px;color:#59717d;font-size:14px}
+
+#error{color:#963838}
+
+h2{margin-top:12px}
+
+@media(min-width:700px){
+
+.stats{grid-template-columns:repeat(4,1fr)}
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+<div class="brand">✚ TeleDoctor24</div>
+
+<small>Медицина без границ • v0.9 DEMO</small>
+
+<nav>
+
+<button class="secondary" onclick="show('home')">Главная</button>
+
+<button class="secondary" onclick="show('doctors')">Врачи</button>
+
+<button class="secondary" onclick="show('notifications')">Уведомления</button>
+
+<button id="loginBtn" onclick="show(role?'cabinet':'login')">Войти</button>
+
+</nav>
+
+</header>
+
+<main>
+
+<div class="notice">
+
+DEMO • Только вымышленные данные. Не вводите реальные персональные и медицинские сведения. Не предназначено для экстренной помощи.
+
+</div>
+
+<div id="app"></div>
+
+</main>
+
+<footer>
+
+TeleDoctor24 • v0.9 DEMO<br>
+
+Демонстрационный прототип медицинской платформы.<br>
+
+Данные сохраняются только в браузере.
+
+</footer>
+
+<script>
+
+'use strict';
+
+const app=document.getElementById('app');
+
+const key='teledoctor24_v09_demo';
+
+const doctors=[
+
+{specialty:'Терапевт',name:'Демо-врач №1',experience:12,desc:'Общая терапия и профилактика'},
+
+{specialty:'Кардиолог',name:'Демо-врач №2',experience:15,desc:'Кардиологические консультации'},
+
+{specialty:'Педиатр',name:'Демо-врач №3',experience:10,desc:'Консультации по детскому здоровью'},
+
+{specialty:'Невролог',name:'Демо-врач №4',experience:14,desc:'Неврологические консультации'},
+
+{specialty:'Дерматолог',name:'Демо-врач №5',experience:8,desc:'Консультации по здоровью кожи'},
+
+{specialty:'Эндокринолог',name:'Демо-врач №6',experience:11,desc:'Эндокринологические консультации'}
+
+];
+
+const times=['09:00','10:00','11:00','12:00','14:00','15:00','16:00','17:00','18:00'];
+
+let role='';
+
+let page='home';
+
+let selected=0;
+
+let activeId='';
+
+let filter='all';
+
+let records=[];
+
+function load(){
+
+try{
+
+const data=JSON.parse(localStorage.getItem(key)||'[]');
+
+records=Array.isArray(data)?data:[];
+
+}catch(e){records=[]}
+
+}
+
+function save(){
+
+try{
+
+localStorage.setItem(key,JSON.stringify(records));
+
+return true;
+
+}catch(e){
+
+alert('Не удалось сохранить данные.');
+
+load();
+
+return false;
+
+}
+
+}
+
+function today(){
+
+const d=new Date();
+
+return d.getFullYear()+'-'+
+
+String(d.getMonth()+1).padStart(2,'0')+'-'+
+
+String(d.getDate()).padStart(2,'0');
+
+}
+
+function show(p){
+
+page=p;
+
+render();
+
+window.scrollTo(0,0);
+
+}
+
+function login(){
+
+role=document.getElementById('role').value;
+
+filter='all';
+
+show('cabinet');
+
+}
+
+function logout(){
+
+role='';
+
+show('login');
+
+}
+
+function book(i){
+
+selected=i;
+
+role='patient';
+
+show('booking');
+
+}
+
+function updateSlots(){
+
+load();
+
+const date=document.getElementById('date').value;
+
+const select=document.getElementById('time');
+
+select.replaceChildren();
+
+times.forEach(t=>{
+
+const o=document.createElement('option');
+
+o.value=t;
+
+const past=new Date(date+'T'+t)<=new Date();
+
+const busy=records.some(r=>
+
+r.doctor===selected&&
+
+r.date===date&&
+
+r.time===t&&
+
+r.status==='Запланирована'
+
+);
+
+o.disabled=past||busy;
+
+o.textContent=t+(busy?' — занято':past?' — недоступно':' — свободно');
+
+select.append(o);
+
+});
+
+const first=Array.from(select.options).find(o=>!o.disabled);
+
+select.selectedIndex=first?first.index:-1;
+
+document.getElementById('bookBtn').disabled=!first;
+
+}
+
+function confirmBooking(){
+
+const date=document.getElementById('date').value;
+
+const time=document.getElementById('time').value;
+
+const error=document.getElementById('error');
+
+if(!date||!times.includes(time)||new Date(date+'T'+time)<=new Date()){
+
+error.textContent='Выберите доступное будущее время.';
+
+return;
+
+}
+
+load();
+
+if(records.some(r=>r.doctor===selected&&r.date===date&&r.time===time&&r.status==='Запланирована')){
+
+error.textContent='Это время уже занято.';
+
+updateSlots();
+
+return;
+
+}
+
+records.push({
+
+id:Date.now().toString()+Math.random().toString(36).slice(2),
+
+doctor:selected,
+
+date,
+
+time,
+
+status:'Запланирована',
+
+conclusion:''
+
+});
+
+if(!save())return;
+
+filter='all';
+
+show('cabinet');
+
+}
+
+function changeStatus(id,status){
+
+load();
+
+const r=records.find(x=>x.id===id);
+
+if(!r||!role||r.status!=='Запланирована')return;
+
+if(status==='Завершена'&&role!=='doctor')return;
+
+if(status==='Отменена'&&!confirm('Отменить демо-консультацию?'))return;
+
+r.status=status;
+
+if(save())render();
+
+}
+
+function video(id){
+
+load();
+
+const r=records.find(x=>x.id===id);
+
+if(!r||r.status!=='Запланирована')return;
+
+if(role!=='doctor'&&role!=='patient')return;
+
+activeId=id;
+
+show('video');
+
+}
+
+function conclusion(id){
+
+if(role!=='doctor')return;
+
+activeId=id;
+
+show('conclusion');
+
+}
+
+function saveConclusion(){
+
+if(role!=='doctor')return;
+
+load();
+
+const r=records.find(x=>x.id===activeId);
+
+if(!r||r.status==='Отменена')return;
+
+r.conclusion=document.getElementById('template').value;
+
+r.status='Завершена';
+
+if(save())show('cabinet');
+
+}
+
+function render(){
+
+document.getElementById('loginBtn').textContent=role?'Кабинет':'Войти';
+
+if(page==='home'){
+
+app.innerHTML=`
+
+<section class="hero">
+
+<small>ЦИФРОВАЯ МЕДИЦИНА • DEMO</small>
+
+<h1>Медицина без границ</h1>
+
+<p>Единая платформа демонстрационных онлайн-консультаций.</p>
+
+<button class="secondary" onclick="show('doctors')">Выбрать врача</button>
+
+</section>
+
+<h2>Наши возможности</h2>
+
+<div class="grid">
+
+<div class="card"><h3>✚ Специалисты</h3><p>Каталог из шести направлений</p><button onclick="show('doctors')">Открыть</button></div>
+
+<div class="card"><h3>◷ Онлайн-запись</h3><p>Выбор свободного времени</p><button onclick="show('doctors')">Записаться</button></div>
+
+<div class="card"><h3>▣ Личный кабинет</h3><p>История и статусы консультаций</p><button onclick="show(role?'cabinet':'login')">Войти</button></div>
+
+<div class="card"><h3>▤ Медицинская карта</h3><p>Демонстрационные заключения</p><button onclick="show('medical')">Открыть</button></div>
+
+</div>`;
+
+}
+
+if(page==='doctors'){
+
+app.innerHTML=`
+
+<h2>Наши специалисты</h2>
+
+<p class="muted">Все профили вымышленные.</p>
+
+<label>Специализация</label>
+
+<select id="specialty" onchange="doctorList()">
+
+<option value="all">Все специалисты</option>
+
+${doctors.map((d,i)=>`<option value="${i}">${d.specialty}</option>`).join('')}
+
+</select>
+
+<div class="grid" id="doctorList"></div>`;
+
+doctorList();
+
+}
+
+if(page==='login'){
+
+app.innerHTML=`
+
+<div class="card">
+
+<h2>Вход в личный кабинет</h2>
+
+<p>Демонстрационный доступ без паролей.</p>
+
+<label>Выберите роль</label>
+
+<select id="role">
+
+<option value="patient">Пациент</option>
+
+<option value="doctor">Врач</option>
+
+<option value="admin">Администратор</option>
+
+</select>
+
+<div class="actions">
+
+<button onclick="login()">Войти в демо</button>
+
+<button class="secondary" onclick="show('register')">Регистрация</button>
+
+</div>
+
+</div>`;
+
+}
+
+if(page==='register'){
+
+app.innerHTML=`
+
+<div class="card">
+
+<h2>Регистрация пациента</h2>
+
+<p>Создаётся вымышленный профиль.</p>
+
+<p>Имя: Демо-пациент</p>
+
+<button onclick="role='patient';show('cabinet')">Создать демо-профиль</button>
+
+</div>`;
+
+}
+
+if(page==='booking'){
+
+app.innerHTML=`
+
+<div class="card">
+
+<h2>Запись на консультацию</h2>
+
+<h3>${doctors[selected].specialty}</h3>
+
+<p>${doctors[selected].name}</p>
+
+<label>Дата консультации</label>
+
+<input id="date" type="date" min="${today()}" value="${today()}" onchange="updateSlots()">
+
+<label>Свободное время</label>
+
+<select id="time"></select>
+
+<p id="error" role="alert"></p>
+
+<button id="bookBtn" onclick="confirmBooking()">Подтвердить запись</button>
+
+</div>`;
+
+updateSlots();
+
+}
+
+if(page==='cabinet'){
+
+if(!role){show('login');return}
+
+load();
+
+const title={
+
+patient:'Кабинет пациента',
+
+doctor:'Кабинет врача',
+
+admin:'Административная панель'
+
+}[role];
+
+const planned=records.filter(r=>r.status==='Запланирована').length;
+
+const done=records.filter(r=>r.status==='Завершена').length;
+
+const cancelled=records.filter(r=>r.status==='Отменена').length;
+
+app.innerHTML=`
+
+<h2>${title}</h2>
+
+<p class="muted">Демонстрационные консультации</p>
+
+<div class="stats">
+
+<div class="stat"><strong>${records.length}</strong>Всего</div>
+
+<div class="stat"><strong>${planned}</strong>Ожидают</div>
+
+<div class="stat"><strong>${done}</strong>Завершены</div>
+
+<div class="stat"><strong>${cancelled}</strong>Отменены</div>
+
+</div>
+
+<div class="card">
+
+<div class="actions">
+
+<button class="secondary" onclick="show('doctors')">Каталог</button>
+
+${role==='patient'?'<button class="secondary" onclick="show(\'medical\')">Медкарта</button>':''}
+
+<button class="secondary" onclick="show('notifications')">Уведомления</button>
+
+<button class="secondary" onclick="logout()">Выйти</button>
+
+</div>
+
+<label>Статус консультации</label>
+
+<select id="filter" onchange="filter=this.value;render()">
+
+<option value="all">Все записи</option>
+
+<option>Запланирована</option>
+
+<option>Завершена</option>
+
+<option>Отменена</option>
+
+</select>
+
+</div>
+
+<div id="records"></div>`;
+
+document.getElementById('filter').value=filter;
+
+recordList();
+
+}
+
+if(page==='medical'){
+
+if(role!=='patient'){show('login');return}
+
+load();
+
+app.innerHTML=`
+
+<h2>Медицинская карта</h2>
+
+<div class="card">
+
+<h3>Демо-пациент</h3>
+
+<p>Номер карты: DEMO-001</p>
+
+<p>Вымышленный профиль. Реальные медицинские данные отсутствуют.</p>
+
+</div>
+
+<h2>История консультаций</h2>
+
+<div id="history"></div>
+
+<button onclick="show('cabinet')">В кабинет</button>`;
+
+const root=document.getElementById('history');
+
+const history=records.filter(r=>r.status==='Завершена');
+
+if(!history.length)root.textContent='Завершённых консультаций пока нет.';
+
+history.forEach(r=>{
+
+const c=document.createElement('div');
+
+c.className='card';
+
+addText(c,'h3',doctors[r.doctor]?.specialty||'Специалист');
+
+addText(c,'p',r.date+' • '+r.time);
+
+addText(c,'p',r.conclusion||'Заключение отсутствует.');
+
+root.append(c);
+
+});
+
+}
+
+if(page==='conclusion'){
+
+if(role!=='doctor'){show('login');return}
+
+app.innerHTML=`
+
+<div class="card">
+
+<h2>Демонстрационное заключение</h2>
+
+<p>Только тестовые шаблоны. Не является медицинским документом.</p>
+
+<label>Шаблон заключения</label>
+
+<select id="template">
+
+<option>Демо: консультация завершена.</option>
+
+<option>Демо: запланирован повторный приём.</option>
+
+<option>Демо: результаты консультации рассмотрены.</option>
+
+</select>
+
+<button onclick="saveConclusion()">Сохранить заключение</button>
+
+<button class="secondary" onclick="show('cabinet')">Назад</button>
+
+</div>`;
+
+}
+
+if(page==='notifications'){
+
+if(!role){show('login');return}
+
+load();
+
+app.innerHTML=`
+
+<h2>Уведомления</h2>
+
+<p class="muted">Локальные уведомления о статусах записей.</p>
+
+<div id="messages"></div>
+
+<button onclick="show('cabinet')">В кабинет</button>`;
+
+const root=document.getElementById('messages');
+
+if(!records.length)root.textContent='Новых уведомлений нет.';
+
+records.slice().reverse().forEach(r=>{
+
+const c=document.createElement('div');
+
+c.className='card';
+
+addText(c,'h3',r.status);
+
+addText(c,'p',(doctors[r.doctor]?.specialty||'Специалист')+' • '+r.date+' • '+r.time);
+
+root.append(c);
+
+});
+
+}
+
+if(page==='video'){
+
+app.innerHTML=`
+
+<div class="card">
+
+<h2>Видеоконсультация</h2>
+
+<div class="video">
+
+<div>
+
+<h3>Виртуальный кабинет</h3>
+
+<p>Камера и микрофон не подключены.</p>
+
+<p>Демонстрационный режим</p>
+
+</div>
+
+</div>
+
+<div class="actions">
+
+<button disabled>Камера</button>
+
+<button disabled>Микрофон</button>
+
+<button class="danger" onclick="show('cabinet')">Выйти</button>
+
+</div>
+
+</div>`;
+
+}
+
+}
+
+function doctorList(){
+
+const s=document.getElementById('specialty').value;
+
+document.getElementById('doctorList').innerHTML=doctors.map((d,i)=>{
+
+if(s!=='all'&&Number(s)!==i)return '';
+
+return `
+
+<div class="card">
+
+<div class="avatar">✚</div>
+
+<h3>${d.specialty}</h3>
+
+<p>${d.name}</p>
+
+<p class="muted">Условный стаж: ${d.experience} лет</p>
+
+<p>${d.desc}</p>
+
+<button onclick="book(${i})">Выбрать время</button>
+
+</div>`;
+
+}).join('');
+
+}
+
+function addText(parent,tag,text){
+
+const el=document.createElement(tag);
+
+el.textContent=text;
+
+parent.append(el);
+
+return el;
+
+}
+
+function recordList(){
+
+const root=document.getElementById('records');
+
+root.replaceChildren();
+
+const list=records.filter(r=>filter==='all'||r.status===filter);
+
+if(!list.length){
+
+root.textContent='Пока нет записей.';
+
+return;
+
+}
+
+list.forEach(r=>{
+
+const card=document.createElement('div');
+
+card.className='card';
+
+addText(card,'h3',doctors[r.doctor]?.specialty||'Специалист');
+
+addText(card,'p',r.date+' • '+r.time);
+
+const status=addText(card,'div',r.status);
+
+status.className='status '+(r.status==='Завершена'?'done':r.status==='Отменена'?'cancelled':'');
+
+if(r.conclusion)addText(card,'p',r.conclusion);
+
+const actions=document.createElement('div');
+
+actions.className='actions';
+
+function button(text,fn){
+
+const b=addText(actions,'button',text);
+
+b.onclick=fn;
+
+}
+
+if(r.status==='Запланирована'){
+
+if(role==='patient'||role==='doctor'){
+
+button('Видеокабинет',()=>video(r.id));
+
+}
+
+if(role==='doctor'){
+
+button('Заключение',()=>conclusion(r.id));
+
+button('Завершить',()=>changeStatus(r.id,'Завершена'));
+
+}
+
+button('Отменить',()=>changeStatus(r.id,'Отменена'));
+
+}
+
+if(r.status==='Завершена'&&role==='doctor'){
+
+button('Заключение',()=>conclusion(r.id));
+
+}
+
+card.append(actions);
+
+root.append(card);
+
+});
+
+}
+
+window.addEventListener('storage',e=>{
+
+if(e.key===key){
+
+load();
+
+if(['cabinet','medical','notifications'].includes(page))render();
+
+if(page==='booking')updateSlots();
+
+}
+
+});
+
+load();
+
+render();
+
+</script>
+
+</body>
+
+</html>
